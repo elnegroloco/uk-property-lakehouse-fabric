@@ -169,52 +169,6 @@ spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions").select("version", "operat
 
 # CELL ********************
 
-spark.sql("SELECT transaction_id, price FROM ppd.slv_ppd_transactions WHERE transaction_id LIKE 'TEST%'").show()
-spark.sql("SELECT transaction_id, dq_error FROM ppd.slv_ppd_quarantine WHERE transaction_id LIKE 'TEST%'").show()
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-spark.sql("RESTORE TABLE ppd.slv_ppd_transactions TO VERSION AS OF 3")
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-spark.sql("DELETE FROM ppd.slv_ppd_quarantine WHERE transaction_id LIKE 'TEST%'")
-spark.sql("DELETE FROM lh_bronze.ppd.brz_ppd_monthly_changes WHERE _source_file LIKE 'test-%'")
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-spark.sql("SELECT * FROM ppd.slv_ppd_transactions WHERE transaction_id LIKE 'TEST%'").show()
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions") \
      .select("version", "timestamp", "operation", "operationMetrics").show(truncate=False)
 
@@ -227,9 +181,33 @@ spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions") \
 
 # CELL ********************
 
-before = spark.sql("SELECT COUNT(*) FROM ppd.slv_ppd_transactions VERSION AS OF 4").first()[0]
-after  = spark.table("ppd.slv_ppd_transactions").count()
+before = spark.sql("SELECT COUNT(*) FROM ppd.slv_ppd_transactions VERSION AS OF 2").first()[0]
+after  = spark.sql("SELECT COUNT(*) FROM ppd.slv_ppd_transactions VERSION AS OF 3").first()[0]
 print(f"Before: {before} | After: {after} | Difference: {after - before}")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+from pyspark.sql import functions as F
+
+h = spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions")
+m = F.col("operationMetrics")
+
+clean_history = clean_history.withColumn("description",
+    F.when(F.col("version") == 0, "Initial Silver build")
+     .when(F.col("version") == 1, "Rebuild with outlier flag")
+     .when(F.col("version") == 2, "2026 backfill")
+     .when(F.col("version") == 3, "October CDC merge")
+     .when(F.col("version") == 4, "Test batch merge")
+     .when(F.col("version") == 5, "Restore: undo test")
+     .when(F.col("version") == 6, "October merge rerun (idempotency check)"))
+display(clean_history)
 
 # METADATA ********************
 

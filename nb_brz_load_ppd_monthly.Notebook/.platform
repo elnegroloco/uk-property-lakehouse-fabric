@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_brz_load_ppd_monthly"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "055a2695-71c6-84bc-479c-82d6f701386f"
+  }
+}

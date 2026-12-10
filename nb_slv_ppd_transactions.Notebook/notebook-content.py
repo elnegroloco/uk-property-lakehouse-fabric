@@ -215,3 +215,21 @@ spark.table("ppd.slv_ppd_transactions").groupBy("is_price_outlier", "ppd_categor
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
+
+# CELL ********************
+
+slv = spark.table("ppd.slv_ppd_transactions").filter("is_standard_sale = true AND is_price_outlier = false")
+w2 = Window.partitionBy("town_city").orderBy(F.desc("price"))
+
+(slv.withColumn("rn", F.row_number().over(w2))
+    .filter("rn = 1")
+    .select("town_city", "price", "property_type_desc", "transfer_date")
+    .orderBy(F.desc("price"))
+    .show(10))
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }

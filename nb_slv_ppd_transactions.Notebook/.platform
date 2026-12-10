@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_slv_ppd_transactions"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "69ef0eff-0a58-b16c-42a8-8f2c1ee8119e"
+  }
+}

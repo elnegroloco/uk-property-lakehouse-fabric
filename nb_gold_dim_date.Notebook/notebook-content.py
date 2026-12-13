@@ -22,13 +22,12 @@
 
 # CELL ********************
 
+# settings - the date range the calendar covers
 from pyspark.sql import functions as F
+from datetime import date
 
-dates = spark.sql("""
-    SELECT explode(sequence(to_date('2020-01-01'), to_date('2026-12-31'), interval 1 day)) AS date
-""")
-print(dates.count())
-dates.show(3)
+start_date = "2020-01-01"
+end_date = "2030-12-31"
 
 # METADATA ********************
 
@@ -39,18 +38,23 @@ dates.show(3)
 
 # CELL ********************
 
+# one row per day, with calendar attributes
+dates = spark.sql(f"""
+    SELECT explode(sequence(to_date('{start_date}'), to_date('{end_date}'), interval 1 day)) AS date
+""")
 
 dim_date = (dates
-    .withColumn("date_key",  F.date_format("date", "yyyyMMdd").cast("int"))
-    .withColumn("year", F.year("date") )
-    .withColumn("quarter", F.quarter("date") )
-    .withColumn("month",  F.month("date") )
-    .withColumn("month_name", F.date_format("date", "MMMM") )
-    .withColumn("year_month", F.date_format("date", "yyyy-MM") )
-    .withColumn("day_name",   F.date_format("date", "EEEE") )
-    .withColumn("is_weekend", F.dayofweek("date").isin(1, 7) )
+    .withColumn("date_key",   F.date_format("date", "yyyyMMdd").cast("int"))
+    .withColumn("year",       F.year("date"))
+    .withColumn("quarter",    F.quarter("date"))
+    .withColumn("month",      F.month("date"))
+    .withColumn("month_name", F.date_format("date", "MMMM"))
+    .withColumn("year_month", F.date_format("date", "yyyy-MM"))
+    .withColumn("day_name",   F.date_format("date", "EEEE"))
+    .withColumn("is_weekend", F.dayofweek("date").isin(1, 7))   # 1 = Sunday, 7 = Saturday
+    .select("date_key", "date", "year", "quarter", "month",
+            "month_name", "year_month", "day_name", "is_weekend")
 )
-dim_date.show(5)
 
 # METADATA ********************
 
@@ -61,6 +65,28 @@ dim_date.show(5)
 
 # CELL ********************
 
+#  GUARD - every day in the range must be present exactly once
+expected_days = (date.fromisoformat(end_date) - date.fromisoformat(start_date)).days + 1
+
+actual_days = dim_date.count()
+unique_keys = dim_date.select("date_key").distinct().count()
+
+if actual_days != expected_days:
+    raise Exception(f"dim_date has {actual_days} days, expected {expected_days}")
+
+if unique_keys != actual_days:
+    raise Exception(f"dim_date has duplicate date_keys: {actual_days} rows, {unique_keys} unique keys")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+#  save
 spark.sql("CREATE SCHEMA IF NOT EXISTS ppd")
 
 (dim_date
@@ -68,20 +94,6 @@ spark.sql("CREATE SCHEMA IF NOT EXISTS ppd")
     .write.format("delta").mode("overwrite")
     .option("overwriteSchema", "true")
     .saveAsTable("ppd.dim_date"))
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-d = spark.table("ppd.dim_date")
-print(d.count())                          # expect 2557
-d.filter("date = '2024-01-15'").show()   # should say Monday, not a weekend
-d.groupBy("is_weekend").count().show()   # roughly 2 in 7 days are weekends
 
 # METADATA ********************
 

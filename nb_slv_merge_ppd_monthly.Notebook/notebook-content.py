@@ -25,6 +25,7 @@
 
 # PARAMETERS CELL ********************
 
+# which monthly file to process (the pipeline overwrites this)
 source_file = "pp-monthly-2026-10.csv"
 
 # METADATA ********************
@@ -36,6 +37,7 @@ source_file = "pp-monthly-2026-10.csv"
 
 # CELL ********************
 
+# cleaning rules
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 
@@ -46,7 +48,7 @@ def clean_ppd(df):
         .withColumn("transfer_date", F.to_date(F.substring("date_of_transfer", 1, 10), "yyyy-MM-dd"))
         .withColumn("postcode", F.upper(F.trim("postcode"))))
 
-    for c in ["paon","saon","street","locality","town_city","district","county"]:
+    for c in ["paon", "saon", "street", "locality", "town_city", "district", "county"]:
         df = df.withColumn(c, F.when(F.trim(F.col(c)) == "", None).otherwise(F.trim(F.col(c))))
 
     postcode_regex = r"^[A-Z]{1,2}[0-9][A-Z0-9]? [0-9][A-Z]{2}$"
@@ -75,7 +77,7 @@ def clean_ppd(df):
              .when(F.col("price").isNull() | (F.col("price") <= 0), "invalid_price")
              .when(F.col("transfer_date").isNull(), "invalid_date")
              .when(F.col("property_type").isNull() |
-                   ~F.col("property_type").isin("D","S","T","F","O"), "invalid_property_type")))
+                   ~F.col("property_type").isin("D", "S", "T", "F", "O"), "invalid_property_type")))
     return df
 
 # METADATA ********************
@@ -87,20 +89,14 @@ def clean_ppd(df):
 
 # CELL ********************
 
+# read this month's batch from Bronze - GUARD: stop if it's empty
 raw = (spark.table("lh_bronze.ppd.brz_ppd_monthly_changes")
        .filter(F.col("_source_file") == source_file))
 
-changes = clean_ppd(raw).filter(F.col("transfer_date") >= "2020-01-01")
+batch_rows = raw.count()
 
-priority = (F.when(F.col("record_status") == "D", 1)
-             .when(F.col("record_status") == "C", 2)
-             .otherwise(3))
-w = Window.partitionBy("transaction_id").orderBy(priority)
-changes = changes.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1")
-
-valid    = changes.filter(F.col("dq_error").isNull())
-rejected = changes.filter(F.col("dq_error").isNotNull())
-print(f"Valid: {valid.count()} | Rejected: {rejected.count()}")
+if batch_rows == 0:
+    raise Exception(f"No rows found in Bronze for source_file = {source_file}")
 
 # METADATA ********************
 
@@ -111,11 +107,33 @@ print(f"Valid: {valid.count()} | Rejected: {rejected.count()}")
 
 # CELL ********************
 
+# clean, keep 2020+ only, one instruction per sale (D > C > A), split valid/rejected
+changes = clean_ppd(raw).filter(F.col("transfer_date") >= "2020-01-01")
+
+priority = (F.when(F.col("record_status") == "D", 1)
+             .when(F.col("record_status") == "C", 2)
+             .otherwise(3))
+w = Window.partitionBy("transaction_id").orderBy(priority)
+changes = changes.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1")
+
+valid    = changes.filter(F.col("dq_error").isNull())
+rejected = changes.filter(F.col("dq_error").isNotNull())
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# apply the changes to Silver with MERGE
 silver_cols = [
-    "transaction_id","price","transfer_date","sale_year","sale_month","postcode",
-    "is_valid_postcode","property_type","property_type_desc","is_new_build","duration",
-    "tenure","ppd_category_type","is_standard_sale","record_status","paon","saon",
-    "street","locality","town_city","district","county","_source_file","_ingested_at",
+    "transaction_id", "price", "transfer_date", "sale_year", "sale_month", "postcode",
+    "is_valid_postcode", "property_type", "property_type_desc", "is_new_build", "duration",
+    "tenure", "ppd_category_type", "is_standard_sale", "record_status", "paon", "saon",
+    "street", "locality", "town_city", "district", "county", "_source_file", "_ingested_at",
     "is_price_outlier"
 ]
 
@@ -131,6 +149,7 @@ result = spark.sql("""
     WHEN MATCHED THEN UPDATE SET *
     WHEN NOT MATCHED AND s.record_status <> 'D' THEN INSERT *
 """)
+
 result.show()
 
 # METADATA ********************
@@ -142,72 +161,15 @@ result.show()
 
 # CELL ********************
 
-if rejected.count() > 0:
-    (rejected.withColumn("_processed_at", F.current_timestamp())
+# save rejected rows to quarantine (if there are any)
+rejected_rows = rejected.count()
+
+if rejected_rows > 0:
+    (rejected
+        .withColumn("_processed_at", F.current_timestamp())
         .write.format("delta").mode("append")
         .option("mergeSchema", "true")
         .saveAsTable("ppd.slv_ppd_quarantine"))
-print(f"Quarantined: {rejected.count()}")
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions").select("version", "operation", "timestamp").show(3)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions") \
-     .select("version", "timestamp", "operation", "operationMetrics").show(truncate=False)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-before = spark.sql("SELECT COUNT(*) FROM ppd.slv_ppd_transactions VERSION AS OF 2").first()[0]
-after  = spark.sql("SELECT COUNT(*) FROM ppd.slv_ppd_transactions VERSION AS OF 3").first()[0]
-print(f"Before: {before} | After: {after} | Difference: {after - before}")
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-from pyspark.sql import functions as F
-
-h = spark.sql("DESCRIBE HISTORY ppd.slv_ppd_transactions")
-m = F.col("operationMetrics")
-
-clean_history = clean_history.withColumn("description",
-    F.when(F.col("version") == 0, "Initial Silver build")
-     .when(F.col("version") == 1, "Rebuild with outlier flag")
-     .when(F.col("version") == 2, "2026 backfill")
-     .when(F.col("version") == 3, "October CDC merge")
-     .when(F.col("version") == 4, "Test batch merge")
-     .when(F.col("version") == 5, "Restore: undo test")
-     .when(F.col("version") == 6, "October merge rerun (idempotency check)"))
-display(clean_history)
 
 # METADATA ********************
 

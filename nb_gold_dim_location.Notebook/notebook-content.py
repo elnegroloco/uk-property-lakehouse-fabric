@@ -25,9 +25,9 @@
 
 # CELL ********************
 
+#read valid postcodes from Silver
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
-
 
 slv = (spark.table("lh_silver.ppd.slv_ppd_transactions")
        .filter("is_valid_postcode = true"))
@@ -41,14 +41,12 @@ slv = (spark.table("lh_silver.ppd.slv_ppd_transactions")
 
 # CELL ********************
 
+# one row per postcode version
 versions = (slv
     .groupBy("postcode", "town_city", "district", "county")
     .agg(F.min("transfer_date").alias("first_seen"),
          F.max("transfer_date").alias("last_seen")))
 
-print(versions.count())
-print(versions.select("postcode").distinct().count())
-
 # METADATA ********************
 
 # META {
@@ -58,17 +56,7 @@ print(versions.select("postcode").distinct().count())
 
 # CELL ********************
 
-versions.show(30, truncate = False)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
+#SCD2 date ranges
 w = Window.partitionBy("postcode").orderBy("last_seen", "first_seen")
 
 versions = (versions
@@ -92,17 +80,14 @@ versions = (versions
 
 # CELL ********************
 
-(versions
-    .filter(F.col("postcode").isin("DL6 3BJ", "PO8 9TQ", "NN1 5QZ"))
-    .select("postcode", "district", "first_seen", "last_seen", "valid_from", "valid_to", "is_current")
-    .orderBy("postcode", "valid_from")
-    .show(truncate=False))
+# GUARD - every postcode must have exactly one current version
+bad_count = (versions.groupBy("postcode")
+             .agg(F.sum(F.col("is_current").cast("int")).alias("n_current"))
+             .filter("n_current <> 1")
+             .count())
 
-# Every postcode must have exactly ONE current version
-bad = (versions.groupBy("postcode")
-       .agg(F.sum(F.col("is_current").cast("int")).alias("n_current"))
-       .filter("n_current <> 1"))
-print(f"Postcodes without exactly one current version: {bad.count()}")
+if bad_count > 0:
+    raise Exception(f"SCD2 check failed: {bad_count} postcodes without exactly one current version")
 
 # METADATA ********************
 
@@ -113,12 +98,12 @@ print(f"Postcodes without exactly one current version: {bad.count()}")
 
 # CELL ********************
 
+# surrogate keys + postcode area
 dim_location = (versions
     .withColumn("postcode_area", F.regexp_extract("postcode", r"^([A-Z]{1,2})", 1))
     .withColumn("location_key", F.row_number().over(Window.orderBy("postcode", "valid_from")).cast("long"))
     .select("location_key", "postcode", "postcode_area", "town_city", "district",
             "county", "valid_from", "valid_to", "is_current"))
-            
 
 # METADATA ********************
 
@@ -129,6 +114,7 @@ dim_location = (versions
 
 # CELL ********************
 
+# unknown member (-1) for sales with no postcode
 unknown = (spark.createDataFrame(
         [(-1, "UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN")],
         ["location_key", "postcode", "postcode_area", "town_city", "district", "county"])
@@ -148,6 +134,7 @@ dim_location = dim_location.unionByName(unknown)
 
 # CELL ********************
 
+# save
 (dim_location
     .withColumn("_processed_at", F.current_timestamp())
     .write.format("delta").mode("overwrite")
@@ -163,14 +150,14 @@ dim_location = dim_location.unionByName(unknown)
 
 # CELL ********************
 
+# GUARD - keys must be unique after saving
 loc = spark.table("ppd.dim_location")
 
-print(f"Rows: {loc.count()}")
-print(f"Unique keys: {loc.select('location_key').distinct().count()}")
-print(f"Current rows: {loc.filter('is_current').count()}")
-print(f"Postcodes with history: {loc.groupBy('postcode').count().filter('count > 1').count()}")
+total_rows = loc.count()
+unique_keys = loc.select("location_key").distinct().count()
 
-loc.filter(F.col("postcode").isin("DL6 3BJ", "UNKNOWN")).orderBy("location_key").show(truncate=False)
+if total_rows != unique_keys:
+    raise Exception(f"dim_location key check failed: {total_rows} rows but only {unique_keys} unique keys")
 
 # METADATA ********************
 

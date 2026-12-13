@@ -25,13 +25,13 @@
 
 # CELL ********************
 
+# load Silver and the dimensions
 from pyspark.sql import functions as F
 
 slv          = spark.table("lh_silver.ppd.slv_ppd_transactions")
 dim_property = spark.table("ppd.dim_property")
 dim_location = spark.table("ppd.dim_location")
-
-print(f"Silver sales: {slv.count()}")
+dim_date     = spark.table("ppd.dim_date")
 
 # METADATA ********************
 
@@ -42,10 +42,9 @@ print(f"Silver sales: {slv.count()}")
 
 # CELL ********************
 
+# date key (the date written as a number)
 sales = slv.withColumn("date_key", F.date_format("transfer_date", "yyyyMMdd").cast("int"))
 
-sales.select("transfer_date", "date_key").show(3)
-
 # METADATA ********************
 
 # META {
@@ -55,12 +54,11 @@ sales.select("transfer_date", "date_key").show(3)
 
 # CELL ********************
 
+# property key - match on type, tenure and new build
 props = dim_property.select("property_key", "property_type", "tenure", "is_new_build")
 
 sales = sales.join(props, on=["property_type", "tenure", "is_new_build"], how="left")
 
-print(f"Sales with no property_key: {sales.filter('property_key IS NULL').count()}")
-
 # METADATA ********************
 
 # META {
@@ -70,6 +68,7 @@ print(f"Sales with no property_key: {sales.filter('property_key IS NULL').count(
 
 # CELL ********************
 
+# location key - point-in-time join (postcode + sale date within valid range)
 locs = (dim_location
     .filter("location_key <> -1")
     .select("location_key",
@@ -82,11 +81,6 @@ sales = sales.join(locs,
     (sales.transfer_date <= locs.valid_to),
     how="left")
 
-(sales.filter(F.col("postcode") == "DL6 3BJ")
-      .select("postcode", "transfer_date", "location_key")
-      .orderBy("transfer_date")
-      .show(truncate=False))
-
 # METADATA ********************
 
 # META {
@@ -96,6 +90,7 @@ sales = sales.join(locs,
 
 # CELL ********************
 
+# final columns, -1 for unknown locations, keep in memory for the checks
 fact = sales.select(
     "transaction_id",
     "date_key",
@@ -106,7 +101,7 @@ fact = sales.select(
     "is_price_outlier"
 )
 
-fact.show(5)
+fact = fact.cache()
 
 # METADATA ********************
 
@@ -117,28 +112,35 @@ fact.show(5)
 
 # CELL ********************
 
+# GUARDS - check before saving
+silver_rows = slv.count()
+fact_rows = fact.count()
+missing_property = fact.filter("property_key IS NULL").count()
+missing_date = fact.join(dim_date, "date_key", "left_anti").count()
+
+if fact_rows != silver_rows:
+    raise Exception(f"Row count mismatch: Silver {silver_rows} vs fact {fact_rows}")
+
+if missing_property > 0:
+    raise Exception(f"{missing_property} sales have no property_key")
+
+if missing_date > 0:
+    raise Exception(f"{missing_date} sales have a date_key not in dim_date")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# save ( if every guard passed)
 (fact.withColumn("_processed_at", F.current_timestamp())
     .write.format("delta").mode("overwrite")
     .option("overwriteSchema", "true")
     .saveAsTable("ppd.fact_sales"))
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-f = spark.table("ppd.fact_sales")
-
-print(f"Silver: {slv.count()} | Fact: {f.count()}")
-print(f"Missing property_key: {f.filter('property_key IS NULL').count()}")
-print(f"Unknown location (-1): {f.filter('location_key = -1').count()}")
-
-dim_date = spark.table("ppd.dim_date")
-print(f"Sales with no matching date: {f.join(dim_date, 'date_key', 'left_anti').count()}")
 
 # METADATA ********************
 

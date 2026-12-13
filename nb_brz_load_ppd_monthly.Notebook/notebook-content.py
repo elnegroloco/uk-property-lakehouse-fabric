@@ -22,6 +22,7 @@
 
 # PARAMETERS CELL ********************
 
+#PARAMETER CELL - which month to load (the pipeline overwrites this)
 data_month = "2026-10"
 
 # METADATA ********************
@@ -33,22 +34,68 @@ data_month = "2026-10"
 
 # CELL ********************
 
+# read this month's file, tag it, and write it to Bronze (safe to rerun)
 from pyspark.sql import functions as F
 from pyspark.sql.types import StructType, StructField, StringType
 
-columns = ["transaction_id","price","date_of_transfer","postcode","property_type",
-           "old_new","duration","paon","saon","street","locality","town_city",
-           "district","county","ppd_category_type","record_status"]
+columns = ["transaction_id", "price", "date_of_transfer", "postcode", "property_type",
+           "old_new", "duration", "paon", "saon", "street", "locality", "town_city",
+           "district", "county", "ppd_category_type", "record_status"]
 schema = StructType([StructField(c, StringType(), True) for c in columns])
 
+file_name = f"pp-monthly-{data_month}.csv"
+
 df = (spark.read.format("csv").option("header", "false").schema(schema)
-      .load(f"Files/landing/ppd/monthly/pp-monthly-{data_month}.csv")
+      .load(f"Files/landing/ppd/monthly/{file_name}")
       .withColumn("_source_file", F.col("_metadata.file_name"))
       .withColumn("_ingested_at", F.current_timestamp()))
 
-df.write.format("delta").mode("append").saveAsTable("ppd.brz_ppd_monthly_changes")
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# GUARD - stop if the file is empty
+row_count = df.count()
+
+if row_count == 0:
+    raise Exception(f"Monthly file {file_name} is empty")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# write to Bronze, replacing only this month's rows (idempotent)
+(df.write.format("delta")
+   .mode("overwrite")
+   .option("replaceWhere", f"_source_file = '{file_name}'")
+   .saveAsTable("ppd.brz_ppd_monthly_changes"))
 
 df.groupBy("record_status").count().show()
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+spark.sql("""
+    SELECT _source_file, COUNT(*) AS rows
+    FROM ppd.brz_ppd_monthly_changes
+    GROUP BY _source_file
+""").show()
 
 # METADATA ********************
 

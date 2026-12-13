@@ -1,0 +1,140 @@
+table dim_location
+	lineageTag: 3bfc5711-f0c5-43ec-b30e-2ffba69fb701
+	sourceLineageTag: [ppd].[dim_location]
+
+	column location_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c5783f6b-ce33-4575-91fd-bce5f14f486f
+		sourceLineageTag: location_key
+		summarizeBy: none
+		sourceColumn: location_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column Postcode
+		dataType: string
+		lineageTag: 2057e043-dd6e-44eb-9f20-b7684f194979
+		sourceLineageTag: postcode
+		dataCategory: PostalCode
+		summarizeBy: none
+		sourceColumn: postcode
+
+		changedProperty = Name
+
+		changedProperty = DataCategory
+
+		annotation SummarizationSetBy = Automatic
+
+	column Postcode_area
+		dataType: string
+		lineageTag: e32634d7-fadf-42b5-a3a1-d82f9d73ab15
+		sourceLineageTag: postcode_area
+		summarizeBy: none
+		sourceColumn: postcode_area
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Town
+		dataType: string
+		lineageTag: 58ab2d52-d445-4504-8c4c-bb65798dbc0a
+		sourceLineageTag: town_city
+		dataCategory: City
+		summarizeBy: none
+		sourceColumn: town_city
+
+		changedProperty = Name
+
+		changedProperty = DataCategory
+
+		annotation SummarizationSetBy = Automatic
+
+	column District
+		dataType: string
+		lineageTag: c5efaa30-a931-4f84-b013-a918dc33f75d
+		sourceLineageTag: district
+		summarizeBy: none
+		sourceColumn: district
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column County
+		dataType: string
+		lineageTag: a15d4808-e6b3-4550-9f8c-7ab9089b4801
+		sourceLineageTag: county
+		dataCategory: County
+		summarizeBy: none
+		sourceColumn: county
+
+		changedProperty = Name
+
+		changedProperty = DataCategory
+
+		annotation SummarizationSetBy = Automatic
+
+	column valid_from
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		lineageTag: 118f9cc3-99b5-446e-b8bd-d39896666c80
+		sourceLineageTag: valid_from
+		summarizeBy: none
+		sourceColumn: valid_from
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column valid_to
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		lineageTag: c2f6a360-4a47-4015-b140-b33be8d239f3
+		sourceLineageTag: valid_to
+		summarizeBy: none
+		sourceColumn: valid_to
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_current
+		dataType: boolean
+		isHidden
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: d6f42d1c-ce34-430a-a8e3-520c25a8cc48
+		sourceLineageTag: is_current
+		summarizeBy: none
+		sourceColumn: is_current
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column _processed_at
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		lineageTag: 6436555d-4a9a-4ace-a3b8-422250617bb1
+		sourceLineageTag: _processed_at
+		summarizeBy: none
+		sourceColumn: _processed_at
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_location = entity
+		mode: directLake
+		source
+			entityName: dim_location
+			schemaName: ppd
+			expressionSource: 'DirectLake - lh_gold'
+

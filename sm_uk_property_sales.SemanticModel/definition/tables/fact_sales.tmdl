@@ -1,0 +1,255 @@
+table fact_sales
+	lineageTag: b272ded8-b04d-4ba8-88c7-380598a08797
+	sourceLineageTag: [ppd].[fact_sales]
+
+	measure Sales = COUNTROWS(fact_sales)
+		formatString: #,0
+		lineageTag: dd5bd6fc-931b-4f69-a990-5b1d9c9779b4
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+	measure 'Average Price' = AVERAGE(fact_sales[price])
+		formatString: "£"#,0;-"£"#,0;"£"#,0
+		lineageTag: 4a8278b5-0e6b-4fae-86ce-df3a6c41124e
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-GB"}
+
+	measure 'Median Price' = MEDIAN(fact_sales[price])
+		formatString: "£"#,0;-"£"#,0;"£"#,0
+		lineageTag: 106b0641-8078-43e5-a47e-ed7a4ca27821
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-GB"}
+
+	measure 'Median Price (Market)' =
+			
+			CALCULATE(
+			    [Median Price],
+			    fact_sales[is_standard_sale] = TRUE(),
+			    fact_sales[is_price_outlier] = FALSE()
+			)
+		formatString: "£"#,0;-"£"#,0;"£"#,0
+		lineageTag: 2c47e446-d2a0-404a-843f-d1b6c295a147
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-GB"}
+
+	measure 'Sales (Market)' =
+			
+			CALCULATE(
+			    [Sales],
+			    fact_sales[is_standard_sale] = TRUE(),
+			    fact_sales[is_price_outlier] = FALSE()
+			)
+		formatString: #,0
+		lineageTag: 68e28d6b-6bfa-4f0c-b0e1-d47880508d83
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+	measure 'Median Price (Market) PY' =
+			
+			CALCULATE(
+			    [Median Price (Market)],
+			    SAMEPERIODLASTYEAR(dim_date[date])
+			)
+		lineageTag: 2cef1dbc-2666-4eac-833d-d8bf968d8e3a
+
+		changedProperty = Name
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Median Price YoY %' =
+			
+			DIVIDE(
+			    [Median Price (Market)] - [Median Price (Market) PY],
+			    [Median Price (Market) PY]
+			)
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: e6e1006a-e106-4f3d-8d8f-aef98ed5a3de
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+	measure 'Median Price (100+ sales)' =
+			
+			IF(
+			    [Sales (Market)] >= 100,
+			    [Median Price (Market)]
+			)
+		formatString: "£"#,0;-"£"#,0;"£"#,0
+		lineageTag: abc72066-9e56-41ea-a7e4-42f3b4cdf076
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-GB"}
+
+	measure 'Median Price (London)' =
+			
+			CALCULATE(
+			    [Median Price (Market)],
+			    dim_location[County] = "GREATER LONDON"
+			)
+		formatString: "£"#,0;-"£"#,0;"£"#,0
+		lineageTag: 089ae2b8-7f8d-4bab-989a-984abe930aa9
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-GB"}
+
+	measure 'Median Price (Outside London)' =
+			
+			CALCULATE(
+			    [Median Price (Market)],
+			    dim_location[County] <> "GREATER LONDON"
+			)
+		formatString: "£"#,0;-"£"#,0;"£"#,0
+		lineageTag: f95b5863-1369-4dca-9bff-d6f7cb0c7a33
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-GB"}
+
+	measure 'London Share of Sales' =
+			
+			DIVIDE(
+			    CALCULATE([Sales (Market)], dim_location[County] = "GREATER LONDON"),
+			    [Sales (Market)]
+			)
+		formatString: 0%;-0%;0%
+		lineageTag: ef8e2ad6-dcec-4f8b-8652-cfdef68c1ee9
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+	column transaction_id
+		dataType: string
+		isHidden
+		lineageTag: c7bed6cd-5c12-41be-9ab3-c159b716b6ce
+		sourceLineageTag: transaction_id
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: ad1a52fb-9979-43bc-a046-706b1ae7704e
+		sourceLineageTag: date_key
+		summarizeBy: none
+		sourceColumn: date_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column property_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2c2a996d-a4a4-4501-8593-197a29189e47
+		sourceLineageTag: property_key
+		summarizeBy: none
+		sourceColumn: property_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f7c46ee4-7c6d-40ef-ac45-dbf9aa349318
+		sourceLineageTag: location_key
+		summarizeBy: none
+		sourceColumn: location_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column price
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1d6c9c8d-0a22-4f73-9cd6-12347b3a27a3
+		sourceLineageTag: price
+		summarizeBy: sum
+		sourceColumn: price
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_standard_sale
+		dataType: boolean
+		isHidden
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 68120eb6-1bdb-47ef-91a2-a7e8533fb97a
+		sourceLineageTag: is_standard_sale
+		summarizeBy: none
+		sourceColumn: is_standard_sale
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_price_outlier
+		dataType: boolean
+		isHidden
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 9c7f10fb-2146-46c7-accc-b5243c7b5b4c
+		sourceLineageTag: is_price_outlier
+		summarizeBy: none
+		sourceColumn: is_price_outlier
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column _processed_at
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		lineageTag: f8ca7365-b2c9-41bb-b408-0bf6151c025f
+		sourceLineageTag: _processed_at
+		summarizeBy: none
+		sourceColumn: _processed_at
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_sales = entity
+		mode: directLake
+		source
+			entityName: fact_sales
+			schemaName: ppd
+			expressionSource: 'DirectLake - lh_gold'
+

@@ -1,0 +1,12 @@
+relationship 71002c93-eb69-d57c-78d1-b37239cd4a35
+	fromColumn: fact_sales.location_key
+	toColumn: dim_location.location_key
+
+relationship 1a1bf5e8-e35e-4c74-f072-d7533edc94f2
+	fromColumn: fact_sales.date_key
+	toColumn: dim_date.date_key
+
+relationship d9adb1e9-2659-972d-031e-7c86b514a5b6
+	fromColumn: fact_sales.property_key
+	toColumn: dim_property.property_key
+

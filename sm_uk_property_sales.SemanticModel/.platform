@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "sm_uk_property_sales"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "ec39a067-5552-bf27-46f3-2303a5e73801"
+  }
+}

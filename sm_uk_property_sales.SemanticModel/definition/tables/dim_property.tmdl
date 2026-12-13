@@ -1,0 +1,83 @@
+table dim_property
+	lineageTag: e903310c-da35-4a81-b7d2-2514b2ab6e24
+	sourceLineageTag: [ppd].[dim_property]
+
+	column property_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e0364cff-42ce-4b5f-b6f4-3d3cc9c3ab80
+		sourceLineageTag: property_key
+		summarizeBy: none
+		sourceColumn: property_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column property_type
+		dataType: string
+		isHidden
+		lineageTag: 8d806fba-1df1-4039-8f28-a8e91e4957fe
+		sourceLineageTag: property_type
+		summarizeBy: none
+		sourceColumn: property_type
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Property type'
+		dataType: string
+		lineageTag: 1647e23a-22cf-45e2-8944-40332c1c6c94
+		sourceLineageTag: property_type_desc
+		summarizeBy: none
+		sourceColumn: property_type_desc
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Tenure
+		dataType: string
+		lineageTag: 6cefcc57-90b7-492f-9ac7-7813b743ccb8
+		sourceLineageTag: tenure
+		summarizeBy: none
+		sourceColumn: tenure
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'New build'
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: bc5edce6-1797-410d-905a-e3174f144935
+		sourceLineageTag: is_new_build
+		summarizeBy: none
+		sourceColumn: is_new_build
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column _processed_at
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		lineageTag: 434ffb7a-4cb7-411c-8a99-4f9fc29d8b1a
+		sourceLineageTag: _processed_at
+		summarizeBy: none
+		sourceColumn: _processed_at
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_property = entity
+		mode: directLake
+		source
+			entityName: dim_property
+			schemaName: ppd
+			expressionSource: 'DirectLake - lh_gold'
+

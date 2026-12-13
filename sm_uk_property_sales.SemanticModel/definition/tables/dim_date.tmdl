@@ -1,0 +1,134 @@
+table dim_date
+	lineageTag: 0a68fe54-221a-47f1-b3bd-b1c22aeefaea
+	sourceLineageTag: [ppd].[dim_date]
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 90962cdf-5be7-4c3f-ae4f-03f7c1936a7e
+		sourceLineageTag: date_key
+		summarizeBy: none
+		sourceColumn: date_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column date
+		dataType: dateTime
+		isKey
+		formatString: General Date
+		lineageTag: 8303715b-9930-4de1-b2a2-68953a5af245
+		sourceLineageTag: date
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 8c51a0d0-efa8-49f9-a0d4-5fc84009b259
+		sourceLineageTag: year
+		summarizeBy: none
+		sourceColumn: year
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quarter
+		dataType: int64
+		formatString: 0
+		lineageTag: 0b1ee6e9-db3d-4944-8fb3-f44ad4ea1e75
+		sourceLineageTag: quarter
+		summarizeBy: none
+		sourceColumn: quarter
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_no
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 421d0495-c0ed-40a8-933a-01b50b046cdb
+		sourceLineageTag: month
+		summarizeBy: none
+		sourceColumn: month
+
+		changedProperty = IsHidden
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: string
+		lineageTag: 09a3ba87-4803-49ed-8925-9e13d334fc03
+		sourceLineageTag: month_name
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: month_no
+
+		changedProperty = SortByColumn
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month'
+		dataType: string
+		lineageTag: 2bd3a1be-7678-4781-b393-7c3e5af13c50
+		sourceLineageTag: year_month
+		summarizeBy: none
+		sourceColumn: year_month
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Day
+		dataType: string
+		lineageTag: 6cf14711-6c04-40e7-a4e9-443965bce1a4
+		sourceLineageTag: day_name
+		summarizeBy: none
+		sourceColumn: day_name
+
+		changedProperty = Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_weekend
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 90777399-3e39-4e8e-b36a-3093f6270599
+		sourceLineageTag: is_weekend
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+		annotation SummarizationSetBy = Automatic
+
+	column _processed_at
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		lineageTag: 682ee132-0747-46de-a3a5-54d5a3c8be57
+		sourceLineageTag: _processed_at
+		summarizeBy: none
+		sourceColumn: _processed_at
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_date = entity
+		mode: directLake
+		source
+			entityName: dim_date
+			schemaName: ppd
+			expressionSource: 'DirectLake - lh_gold'
+

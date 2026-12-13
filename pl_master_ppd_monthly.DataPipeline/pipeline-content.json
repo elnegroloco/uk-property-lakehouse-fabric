@@ -1,0 +1,258 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "run_month",
+          "value": {
+            "value": "@if(\n    empty(pipeline().parameters.data_month),\n    formatDateTime(addToTime(utcNow(), -2, 'Month'), 'yyyy-MM'),\n    pipeline().parameters.data_month\n)",
+            "type": "Expression"
+          }
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Set run_month",
+        "dependsOn": []
+      },
+      {
+        "type": "InvokePipeline",
+        "typeProperties": {
+          "parameters": {
+            "source_file": "pp-monthly-update-new-version.csv",
+            "data_month": {
+              "value": "@variables('run_month')",
+              "type": "Expression"
+            }
+          },
+          "waitOnCompletion": true,
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "pipelineId": "841e1d38-f262-959b-4fcd-df18b84b541a",
+          "operationType": "InvokeFabricPipeline"
+        },
+        "externalReferences": {
+          "connection": "050cecc1-4952-4780-ad38-3209c901afee"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Ingest monthly file",
+        "dependsOn": [
+          {
+            "activity": "Set run_month",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "055a2695-71c6-84bc-479c-82d6f701386f",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "data_month": {
+              "value": {
+                "value": "@variables('run_month')",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Bronze append",
+        "dependsOn": [
+          {
+            "activity": "Ingest monthly file",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "31fffa20-b8cc-991a-4797-8ffd023af41d",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "source_file": {
+              "value": {
+                "value": "@concat('pp-monthly-', variables('run_month'), '.csv')",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Silver MERGE",
+        "dependsOn": [
+          {
+            "activity": "Bronze append",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "5de66f8b-ba9d-a74c-4263-c66b363974f4",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Gold dim_location",
+        "dependsOn": [
+          {
+            "activity": "Silver MERGE",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "ca364fc1-f8a3-b310-4f22-1fff0285afb5",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Gold fact_sales",
+        "dependsOn": [
+          {
+            "activity": "Gold dim_location",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[rpt].[usp_refresh_agg_district_month]"
+        },
+        "linkedService": {
+          "name": "wh_gold",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "92bc57c3-8f1a-a1c9-4bc4-2f46dec1bdc7",
+              "endpoint": "5pc54wgtcjfehnlokdwq4p3vga-nh5wd63clnjenebvwptts3twfm.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Refresh summary",
+        "dependsOn": [
+          {
+            "activity": "Gold fact_sales",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Office365Email",
+        "typeProperties": {
+          "body": "<p>The monthly Land Registry pipeline failed for month &nbsp;@{variables('run_month')} and Run ID: @{pipeline().RunId}. Check the Monitoring hub for the failed activity and its error message.'</p>",
+          "to": "victorpeters@oakchain.onmicrosoft.com",
+          "subject": {
+            "value": "@concat('FAILED: pl_master_ppd_monthly for ', variables('run_month'))",
+            "type": "Expression"
+          }
+        },
+        "externalReferences": {
+          "connection": "5cc9d9bb-5ee6-4396-83a9-727466de30da"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Send failure email",
+        "dependsOn": [
+          {
+            "activity": "Refresh summary",
+            "dependencyConditions": [
+              "Skipped",
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Fail",
+        "typeProperties": {
+          "message": "Monthly pipeline failed. See the alert email for details.",
+          "errorCode": "500"
+        },
+        "name": "Mark run as failed",
+        "dependsOn": [
+          {
+            "activity": "Send failure email",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "data_month": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "run_month": {
+        "type": "String"
+      }
+    }
+  }
+}

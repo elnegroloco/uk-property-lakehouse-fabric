@@ -74,13 +74,17 @@ if row_count == 0:
 
 # CELL ********************
 
-# write to Bronze, replacing only this month's rows (idempotent)
-(df.write.format("delta")
-   .mode("overwrite")
-   .option("replaceWhere", f"_source_file = '{file_name}'")
-   .saveAsTable("ppd.brz_ppd_monthly_changes"))
+# GUARD - stop if this file contains nothing new (Land Registry may not have published yet)
+previous_batches = (spark.table("ppd.brz_ppd_monthly_changes")
+                    .filter(F.col("_source_file") != file_name)
+                    .select("transaction_id", "record_status"))
 
-df.groupBy("record_status").count().show()
+new_rows = df.select("transaction_id", "record_status")
+
+unseen_rows = new_rows.join(previous_batches, on=["transaction_id", "record_status"], how="left_anti").count()
+
+if unseen_rows == 0:
+    raise Exception(f"{file_name} contains no new records - the source file may not have been updated yet")
 
 # METADATA ********************
 
@@ -91,11 +95,13 @@ df.groupBy("record_status").count().show()
 
 # CELL ********************
 
-spark.sql("""
-    SELECT _source_file, COUNT(*) AS rows
-    FROM ppd.brz_ppd_monthly_changes
-    GROUP BY _source_file
-""").show()
+# write to Bronze, replacing only this month's rows (idempotent)
+(df.write.format("delta")
+   .mode("overwrite")
+   .option("replaceWhere", f"_source_file = '{file_name}'")
+   .saveAsTable("ppd.brz_ppd_monthly_changes"))
+
+df.groupBy("record_status").count().show()
 
 # METADATA ********************
 

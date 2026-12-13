@@ -1,0 +1,7 @@
+role 'London analyst'
+	modelPermission: read
+
+	tablePermission dim_location = [County] == "GREATER LONDON"
+
+	annotation PBI_Id = 498d22be5e804284b4b1694065295f01
+

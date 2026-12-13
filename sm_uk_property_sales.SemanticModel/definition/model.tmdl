@@ -17,3 +17,5 @@ ref table dim_location
 ref table dim_property
 ref table fact_sales
 
+ref role 'London analyst'
+

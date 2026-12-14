@@ -6,8 +6,7 @@ It covers the whole lifecycle: ingesting public files over HTTP, a **Bronze → 
 
 I built this while preparing for the **DP-700 (Fabric Data Engineer Associate)** exam. I wanted to use real, messy, medium-to-large data and make the kind of design decisions a production project needs.
 
-<!-- SCREENSHOT: your main report view (County = All, Year = 2025). Save as docs/images/report-overview.png -->
-![Power BI report](docs/images/report-overview.png)
+![Architecture](docs/diagrams/architecture.png)
 
 ---
 
@@ -28,8 +27,6 @@ I built this while preparing for the **DP-700 (Fabric Data Engineer Associate)**
 ---
 
 ## Architecture
-
-![Architecture diagram](docs/diagrams/architecture.png)
 
 **Flow:** HM Land Registry (HTTP) → Data pipelines → **Bronze** (raw files and raw tables) → **Silver** (cleaned, validated, CDC applied) → **Gold** (star schema) → **Warehouse** (reporting views and summary table) → **Semantic model** (Direct Lake) → **Power BI report**.
 
@@ -100,6 +97,8 @@ A master pipeline runs the monthly steps in order on the 3rd of each month and e
 - **DAX measures:** median price (market sales only), year-on-year %, a median that only shows when there are at least 100 sales, London vs outside London, and London's share of sales.
 - **Why median, not average:** property prices are heavily skewed. A handful of £10m+ sales pull the average up, while the median reflects a typical sale.
 - **"Market" measures** exclude Category B sales and outliers, so they represent typical open-market sales.
+
+![Power BI report](docs/images/report-overview.png)
 
 <!-- SCREENSHOT (optional): semantic model diagram view. Save as docs/images/semantic-model.png -->
 
@@ -223,7 +222,7 @@ Fabric syncs each workspace item to Git as a folder. Lakehouse and warehouse fol
 
 I'm **Victor Peters**, a business and data analyst moving into data engineering, preparing for the DP-700 exam. I built this project in public to learn Fabric properly and to show how I approach data problems.
 
-[LinkedIn](https://www.linkedin.com/in/petersvictorc/) <!-- CHECK: replace with your profile URL -->
+[LinkedIn](https://www.linkedin.com/in/petersvictorc/) 
 
 ---
 

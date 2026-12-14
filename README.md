@@ -71,10 +71,6 @@ A master pipeline runs the monthly steps in order on the 3rd of each month and e
   - Duplicates within a batch are resolved by priority **D > C > A**, so a delete always wins.
   - `MERGE` clause order: **delete first**, then update, then insert. A delete for a row that doesn't exist is ignored.
   - Deletes skip data quality checks, because a delete only needs the ID.
-  - I tested it with a **synthetic CDC batch** covering every scenario: change, delete, add, bad price, out-of-scope year, a delete for a row that never existed, and a duplicate delete. I checked each outcome with Delta `DESCRIBE HISTORY` and used `RESTORE` to roll back after testing.
-
-<!-- SCREENSHOT: Delta history after the MERGE test (DESCRIBE HISTORY). Save as docs/images/delta-history.png -->
-![Delta history](docs/images/delta-history.png)
 
 ### 4. Gold (`lh_gold`): star schema
 
